@@ -1,0 +1,11 @@
+{
+  "name": "repo-tracker",
+  "version": "1.0.0",
+  "description": "Open issues and pull requests across all public repos of any GitHub user or organization. No sign-in, no key.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/"
+  }
+}

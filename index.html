@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repo Tracker: open issues and pull requests across GitHub repos</title>
+  <meta name="description" content="See open issues and pull requests across all public repositories of any GitHub user or organization. No sign-in, no API key.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%232563eb'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Repo Tracker</h1>
+      <p class="lead">Open issues and pull requests across every public repo of a GitHub user or organization. No sign-in, no key.</p>
+      <form id="search-form" role="search">
+        <label class="visually-hidden" for="names">GitHub usernames or organizations</label>
+        <input id="names" name="names" type="text" placeholder="GitHub username or organization" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+        <button type="submit" id="track-button">Track</button>
+      </form>
+      <p class="hint">Separate several names with commas. Try
+        <a href="?user=sharmadhiraj" data-example="sharmadhiraj">sharmadhiraj</a>.
+      </p>
+    </header>
+
+    <p id="status" role="status" aria-live="polite" hidden></p>
+
+    <section id="results" hidden>
+      <div id="tiles" class="tiles"></div>
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Show">
+          <button type="button" data-kind="all" aria-pressed="true">All</button>
+          <button type="button" data-kind="pr" aria-pressed="false">Pull requests</button>
+          <button type="button" data-kind="issue" aria-pressed="false">Issues</button>
+        </div>
+        <input id="filter" type="search" placeholder="Filter results" aria-label="Filter results">
+        <label class="check"><input id="hide-bots" type="checkbox"> Hide bots</label>
+      </div>
+      <div class="list-meta">
+        <span id="updated"></span>
+        <span class="actions">
+          <button type="button" id="toggle-all" class="link">Collapse all</button>
+          <button type="button" id="refresh" class="link">Refresh</button>
+        </span>
+      </div>
+      <p id="truncated" class="notice" hidden>GitHub search returns at most 1,000 results per query, so the oldest items are not shown.</p>
+      <div id="repos"></div>
+    </section>
+  </main>
+
+  <footer>
+    <a href="https://github.com/sharmadhiraj/repo_tracker">Source on GitHub</a>
+    <span>Public repositories only. Data from the GitHub search API.</span>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
