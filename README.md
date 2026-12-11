@@ -12,7 +12,7 @@ No sign-in, no API key, no setup.
 - Enter one or more usernames or organizations (comma separated) and get totals plus a per-repo breakdown.
 - Summary tiles: open pull requests, open issues, repos with open work, stale items (no update for 30+ days).
 - Filter by pull requests or issues, search by title, repo, author or label, and hide bot PRs such as Dependabot.
-- Shareable links: `?user=sharmadhiraj` or `?user=name1,name2`.
+- Shareable links: `?user=sharmadhiraj` or `?user=name1,name2`. Without a link, it reopens with the last names you looked up successfully (stored only in your browser).
 - Handles GitHub's rate limit for you: it waits and resumes automatically, and caches results for 5 minutes.
 - Light and dark theme (follows your system), works on phones.
 
