@@ -3,6 +3,7 @@ import {
 } from "./core.js";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const LAST_NAMES_KEY = "repo-tracker:last-names";
 const AUTO_COLLAPSE_AFTER_REPOS = 6;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ICON_PATHS = {
@@ -80,6 +81,22 @@ function writeCache(names, data) {
   }
 }
 
+function readLastNames() {
+  try {
+    return localStorage.getItem(LAST_NAMES_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastNames(names) {
+  try {
+    localStorage.setItem(LAST_NAMES_KEY, names.join(","));
+  } catch {
+    // storage unavailable: remembering the last name is optional
+  }
+}
+
 function updateUrl(names) {
   const url = new URL(location.href);
   if (names.length) url.searchParams.set("user", names.join(","));
@@ -94,6 +111,7 @@ async function track(names, { force = false } = {}) {
   const cached = force ? null : readCache(names);
   if (cached) {
     state.data = cached;
+    writeLastNames(names);
     showStatus("");
     render();
     return;
@@ -106,6 +124,7 @@ async function track(names, { force = false } = {}) {
       onWait: async (seconds) => showStatus(`GitHub rate limit reached. Resuming in ${seconds}s...`),
     });
     writeCache(names, data);
+    writeLastNames(names);
     state.data = data;
     showStatus("");
     render();
@@ -230,5 +249,5 @@ el.toggleAll.addEventListener("click", () => {
   el.toggleAll.textContent = anyOpen ? "Expand all" : "Collapse all";
 });
 
-const initial = new URLSearchParams(location.search).get("user");
+const initial = new URLSearchParams(location.search).get("user") ?? readLastNames();
 if (initial) submitNames(initial);
