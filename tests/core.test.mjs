@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageLabel, buildQuery, fetchOpenWork, filterItems, groupByRepo, normalizeItem, parseNames, summarize, TrackerError,
+  ageLabel, buildQuery, ciStateFromCheckRuns, fetchCiStatus, fetchOpenWork, filterItems, groupByRepo, normalizeItem, parseNames, summarize, TrackerError,
 } from "../src/core.js";
 
 const NOW = Date.parse("2026-12-11T00:00:00Z");
@@ -63,7 +63,7 @@ test("filterItems and summarize", () => {
   assert.equal(filterItems(items, { kind: "issue", text: "", hideBots: false }).length, 1);
   assert.equal(filterItems(items, { kind: "all", text: "", hideBots: true }).length, 1);
   assert.equal(filterItems(items, { kind: "all", text: "BUG", hideBots: false }).length, 2);
-  assert.deepEqual(summarize(items, NOW), { prs: 1, issues: 1, repos: 1, stale: 0 });
+  assert.deepEqual(summarize(items, NOW), { failingCi: 0, prs: 1, issues: 1, repos: 1, stale: 0 });
 });
 
 test("fetchOpenWork pages through results and flags truncation", async () => {
@@ -102,4 +102,57 @@ test("fetchOpenWork reports long rate limits, unknown users and network errors",
   assert.equal(await kindOf(async () => response({}, { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset } })), "rate");
   assert.equal(await kindOf(async () => response({}, { status: 422 })), "not-found");
   assert.equal(await kindOf(async () => { throw new TypeError("offline"); }), "network");
+});
+
+test("ciStateFromCheckRuns flags failures and ignores cancelled or skipped runs", () => {
+  assert.deepEqual(ciStateFromCheckRuns([]), { state: "none", failed: [] });
+  assert.equal(ciStateFromCheckRuns([{ name: "test", conclusion: "success" }, { name: "x", conclusion: "cancelled" }]).state, "passing");
+  const failing = ciStateFromCheckRuns([{ name: "test", conclusion: "failure" }, { name: "test", conclusion: "timed_out" }]);
+  assert.deepEqual(failing, { state: "failing", failed: ["test"] });
+});
+
+test("fetchCiStatus respects the repo limit and treats missing checks as none", async () => {
+  const fetchFn = async (url) => {
+    if (url.includes("/o/bad/")) return response({ check_runs: [{ name: "build", conclusion: "failure" }] });
+    if (url.includes("/o/empty/")) return response({}, { status: 409 });
+    return response({ check_runs: [{ name: "build", conclusion: "success" }] });
+  };
+  const result = await fetchCiStatus(["o/bad", "o/empty", "o/ok", "o/extra"], { fetchFn, limit: 3 });
+  assert.equal(result.ci["o/bad"].state, "failing");
+  assert.equal(result.ci["o/empty"].state, "none");
+  assert.equal(result.ci["o/ok"].state, "passing");
+  assert.equal(result.ci["o/extra"], undefined);
+  assert.deepEqual([result.checked, result.total, result.stoppedEarly], [3, 4, false]);
+});
+
+test("fetchCiStatus stops quietly at the rate limit and keeps what it has", async () => {
+  let calls = 0;
+  const fetchFn = async () => {
+    calls += 1;
+    if (calls === 2) return response({}, { status: 403, headers: { "x-ratelimit-remaining": "0" } });
+    return response({ check_runs: [{ name: "build", conclusion: "failure" }] });
+  };
+  const result = await fetchCiStatus(["o/a", "o/b", "o/c"], { fetchFn });
+  assert.deepEqual(Object.keys(result.ci), ["o/a"]);
+  assert.equal(result.stoppedEarly, true);
+});
+
+test("failing CI filter and summary count repos", () => {
+  const items = [
+    rawItem({ id: 1 }),
+    rawItem({ id: 2, repository_url: "https://api.github.com/repos/o/b" }),
+  ].map(normalizeItem);
+  const ci = { "o/r": { state: "failing", failed: ["test"] }, "o/b": { state: "passing", failed: [] } };
+  assert.deepEqual(filterItems(items, { kind: "all", text: "", hideBots: false, onlyFailingCi: true, ci }).map((item) => item.repo), ["o/r"]);
+  assert.equal(summarize(items, NOW, ci).failingCi, 1);
+});
+
+test("groupByRepo lists repos with failing CI first", () => {
+  const items = [
+    rawItem({ id: 1, repository_url: "https://api.github.com/repos/o/a" }),
+    rawItem({ id: 2, repository_url: "https://api.github.com/repos/o/a" }),
+    rawItem({ id: 3, repository_url: "https://api.github.com/repos/o/b" }),
+  ].map(normalizeItem);
+  const ci = { "o/b": { state: "failing", failed: ["build"] } };
+  assert.deepEqual(groupByRepo(items, ci).map((group) => group.repo), ["o/b", "o/a"]);
 });
