@@ -1,5 +1,6 @@
 import {
-  ageLabel, fetchOpenWork, filterItems, groupByRepo, isStale, parseNames, summarize, TrackerError,
+  ageLabel, fetchCiStatus, fetchOpenWork, filterItems, groupByRepo, isFailingCi, isStale, parseNames, summarize,
+  TrackerError,
 } from "./core.js";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -21,6 +22,8 @@ const el = {
   repos: document.getElementById("repos"),
   filter: document.getElementById("filter"),
   hideBots: document.getElementById("hide-bots"),
+  failingOnly: document.getElementById("failing-only"),
+  ciNote: document.getElementById("ci-note"),
   updated: document.getElementById("updated"),
   truncated: document.getElementById("truncated"),
   toggleAll: document.getElementById("toggle-all"),
@@ -28,7 +31,7 @@ const el = {
   kindButtons: [...document.querySelectorAll("[data-kind]")],
 };
 
-const state = { names: [], data: null, kind: "all", allCollapsed: false };
+const state = { names: [], data: null, trackId: 0, kind: "all", allCollapsed: false };
 
 function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -108,12 +111,14 @@ async function track(names, { force = false } = {}) {
   state.names = names;
   updateUrl(names);
   el.names.value = names.join(", ");
+  const trackId = ++state.trackId;
   const cached = force ? null : readCache(names);
   if (cached) {
     state.data = cached;
     writeLastNames(names);
     showStatus("");
     render();
+    if (!cached.ciChecked) loadCi(trackId);
     return;
   }
   el.trackButton.disabled = true;
@@ -128,6 +133,7 @@ async function track(names, { force = false } = {}) {
     state.data = data;
     showStatus("");
     render();
+    loadCi(trackId);
   } catch (error) {
     state.data = null;
     el.results.hidden = true;
@@ -136,6 +142,32 @@ async function track(names, { force = false } = {}) {
     el.trackButton.disabled = false;
     el.refresh.disabled = false;
   }
+}
+
+async function loadCi(trackId) {
+  const { data } = state;
+  const repos = groupByRepo(data.items).map((group) => group.repo);
+  el.updated.textContent = "Checking CI status...";
+  const result = await fetchCiStatus(repos);
+  if (trackId !== state.trackId) return;
+  data.ci = result.ci;
+  data.ciChecked = result.checked;
+  data.ciTotal = result.total;
+  writeCache(state.names, data);
+  render();
+}
+
+function ciBadge(repo, ci) {
+  if (!isFailingCi(ci, repo)) return null;
+  const failed = ci[repo].failed;
+  return h("a", {
+    class: "ci-badge",
+    href: `https://github.com/${repo}/actions`,
+    target: "_blank",
+    rel: "noopener",
+    title: `Failing on the latest commit: ${failed.join(", ")}`,
+    "aria-label": `CI failing on ${repo}: ${failed.join(", ")}`,
+  }, "CI failing");
 }
 
 function labelNode(label) {
@@ -164,7 +196,7 @@ function itemNode(item) {
   );
 }
 
-function repoNode(group, open) {
+function repoNode(group, open, ci) {
   const details = h("details", { class: "repo" });
   details.open = open;
   const [owner, repoName] = group.repo.split("/");
@@ -174,6 +206,7 @@ function repoNode(group, open) {
   details.append(
     h("summary", {},
       name,
+      ciBadge(group.repo, ci),
       group.prCount ? h("span", { class: "count pr" }, `${group.prCount} PR${group.prCount === 1 ? "" : "s"}`) : null,
       group.issueCount ? h("span", { class: "count issue" }, `${group.issueCount} issue${group.issueCount === 1 ? "" : "s"}`) : null),
     h("ul", { class: "items" }, ...group.items.map(itemNode)),
@@ -189,24 +222,28 @@ function render() {
   const { data } = state;
   const items = filterItems(data.items, {
     kind: state.kind, text: el.filter.value, hideBots: el.hideBots.checked,
+    onlyFailingCi: el.failingOnly.checked, ci: data.ci,
   });
-  const summary = summarize(items);
-  const groups = groupByRepo(items);
+  const summary = summarize(items, Date.now(), data.ci);
+  const groups = groupByRepo(items, data.ci);
 
   el.results.hidden = false;
-  el.tiles.replaceChildren(
+  el.tiles.replaceChildren(...[
     tileNode(summary.prs, "Open pull requests", "pr"),
     tileNode(summary.issues, "Open issues", "issue"),
     tileNode(summary.repos, "Repos with open work"),
     tileNode(summary.stale, "Stale (30+ days)"),
-  );
+    data.ciChecked ? tileNode(summary.failingCi, "Repos with failing CI", "fail") : null,
+  ].filter(Boolean));
   const open = groups.length <= AUTO_COLLAPSE_AFTER_REPOS && !state.allCollapsed;
   el.repos.replaceChildren(
     ...(groups.length
-      ? groups.map((group) => repoNode(group, open))
+      ? groups.map((group) => repoNode(group, open, data.ci))
       : [h("p", { class: "empty" }, data.items.length ? "Nothing matches your filters." : "No open issues or pull requests. Nice and tidy.")]),
   );
   el.truncated.hidden = !data.truncated;
+  el.ciNote.hidden = !data.ciChecked || data.ciChecked >= data.ciTotal;
+  el.ciNote.textContent = `CI status was checked for the ${data.ciChecked} repos with the most open work, out of ${data.ciTotal}. GitHub allows 60 unauthenticated requests per hour.`;
   el.updated.textContent = `Updated ${ageLabel(new Date(data.fetchedAt).toISOString())}`;
   el.toggleAll.textContent = open ? "Collapse all" : "Expand all";
   el.toggleAll.hidden = groups.length === 0;
@@ -241,6 +278,7 @@ for (const link of document.querySelectorAll("[data-example]")) {
 for (const button of el.kindButtons) button.addEventListener("click", () => setKind(button.dataset.kind));
 el.filter.addEventListener("input", () => state.data && render());
 el.hideBots.addEventListener("change", () => state.data && render());
+el.failingOnly.addEventListener("change", () => state.data && render());
 el.refresh.addEventListener("click", () => track(state.names, { force: true }));
 el.toggleAll.addEventListener("click", () => {
   const anyOpen = [...el.repos.querySelectorAll("details")].some((details) => details.open);

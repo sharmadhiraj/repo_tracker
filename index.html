@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Repo Tracker: open issues and pull requests across GitHub repos</title>
-  <meta name="description" content="See open issues and pull requests across all public repositories of any GitHub user or organization. No sign-in, no API key.">
+  <title>Repo Tracker: open issues, pull requests and failing CI across GitHub repos</title>
+  <meta name="description" content="See open issues, pull requests and failing CI builds across all public repositories of any GitHub user or organization. No sign-in, no API key.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%232563eb'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
   <main>
     <header>
       <h1>Repo Tracker</h1>
-      <p class="lead">Open issues and pull requests across every public repo of a GitHub user or organization. No sign-in, no key.</p>
+      <p class="lead">Open issues, pull requests and failing builds across every public repo of a GitHub user or organization. No sign-in, no key.</p>
       <form id="search-form" role="search">
         <label class="visually-hidden" for="names">GitHub usernames or organizations</label>
         <input id="names" name="names" type="text" placeholder="GitHub username or organization" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
@@ -35,6 +35,7 @@
         </div>
         <input id="filter" type="search" placeholder="Filter results" aria-label="Filter results">
         <label class="check"><input id="hide-bots" type="checkbox"> Hide bots</label>
+        <label class="check"><input id="failing-only" type="checkbox"> Failing CI only</label>
       </div>
       <div class="list-meta">
         <span id="updated"></span>
@@ -44,13 +45,15 @@
         </span>
       </div>
       <p id="truncated" class="notice" hidden>GitHub search returns at most 1,000 results per query, so the oldest items are not shown.</p>
+      <p id="ci-note" class="notice" hidden></p>
       <div id="repos"></div>
     </section>
   </main>
 
   <footer>
-    <a href="https://github.com/sharmadhiraj/repo_tracker">Source on GitHub</a>
-    <span>Public repositories only. Data from the GitHub search API.</span>
+    <span>Made by <a href="https://github.com/sharmadhiraj">Dhiraj Sharma</a></span>
+    <a href="https://github.com/sharmadhiraj/repo_tracker">Open source on GitHub</a>
+    <span class="footer-note">Public repositories only. Data from the GitHub search and checks APIs.</span>
   </footer>
 
   <script type="module" src="src/app.js"></script>
