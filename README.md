@@ -1,6 +1,6 @@
 # Repo Tracker
 
-See every open issue and pull request across all public repositories of any GitHub user or organization, in one page.
+See every open issue, pull request and failing build across all public repositories of any GitHub user or organization, in one page.
 No sign-in, no API key, no setup.
 
 **Live: https://sharmadhiraj.github.io/repo_tracker/**
@@ -11,6 +11,7 @@ No sign-in, no API key, no setup.
 
 - Enter one or more usernames or organizations (comma separated) and get totals plus a per-repo breakdown.
 - Summary tiles: open pull requests, open issues, repos with open work, stale items (no update for 30+ days).
+- Failing builds: repos whose latest commit has a failing CI check (GitHub Actions or any other checks provider) get a red "CI failing" badge linking to their Actions page and move to the top of the list, plus a summary tile and a "Failing CI only" filter.
 - Filter by pull requests or issues, search by title, repo, author or label, and hide bot PRs such as Dependabot.
 - Shareable links: `?user=sharmadhiraj` or `?user=name1,name2`. Without a link, it reopens with the last names you looked up successfully (stored only in your browser).
 - Handles GitHub's rate limit for you: it waits and resumes automatically, and caches results for 5 minutes.
@@ -25,7 +26,8 @@ No sign-in, no API key, no setup.
 The page is static HTML, CSS and JavaScript with no build step and no dependencies. For the names you enter, it makes
 two calls to the [GitHub search API](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests)
 from your browser (one for open pull requests, one for open issues), following pagination, and groups the results by
-repository. Details and limits are in [docs/how-it-works.md](docs/how-it-works.md).
+repository. It then reads the [check runs](https://docs.github.com/en/rest/checks/runs) of each repo's default branch
+head to flag failing builds. Details and limits are in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Limits
 
@@ -35,6 +37,9 @@ repository. Details and limits are in [docs/how-it-works.md](docs/how-it-works.m
 - GitHub search returns at most 1,000 results per query, so very large organizations show their 1,000 most recently
   updated issues and pull requests, with a notice.
 - Archived repositories are excluded.
+- CI status is checked only for repos that have open issues or pull requests, and for at most the 25 with the most open
+  work (one request each, from GitHub's 60 per hour unauthenticated limit). A notice appears when repos were skipped.
+  Cancelled and skipped checks do not count as failing.
 
 ## Run locally
 
@@ -53,6 +58,10 @@ fork the repo and set Settings, Pages, Source to "GitHub Actions".
 ## License
 
 [MIT](LICENSE)
+
+---
+
+Made by [Dhiraj Sharma](https://github.com/sharmadhiraj). If it saves you a few tabs, a star on the repo is appreciated.
 
 ## Project layout
 

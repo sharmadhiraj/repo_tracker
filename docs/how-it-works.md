@@ -17,6 +17,23 @@ user:<name> [user:<name2> ...] is:open is:issue archived:false
   per-repo calls are needed.
 - GitHub's API allows cross-origin requests from any site, which is why no server is needed.
 
+## Failing builds
+
+After the open work is shown, the app asks for the latest commit's check runs on each repo's default branch, one
+request per repo, most open work first, up to 25 repos:
+
+```
+GET https://api.github.com/repos/<owner>/<repo>/commits/HEAD/check-runs?per_page=100
+```
+
+- A repo is **failing** when any check run concluded `failure`, `timed_out` or `startup_failure`. Cancelled, skipped and
+  neutral runs do not count. Check runs cover GitHub Actions and third-party CI that reports through the Checks API.
+- Repos with no checks, or where the request fails (for example an empty repo), show nothing.
+- These calls use the core API limit (60 requests per hour per IP), separate from the search limit below. If it runs
+  out, the app keeps the results it already has and does not retry. Repos beyond the 25 cap are skipped, with a notice.
+- Repos with failing CI are listed first, ahead of the usual order (most open items, then name).
+- Results are cached with the rest of the data for 5 minutes. Only repos with open issues or pull requests are checked.
+
 ## Rate limits
 
 Unauthenticated search is limited to 10 requests per minute per IP address (a separate bucket from the 60 per hour
@@ -43,10 +60,11 @@ If one of several names does not exist, GitHub rejects the whole query, so remov
 
 - **Stale**: not updated for 30 days or more (`STALE_DAYS` in `src/core.js`).
 - **Bot**: the author's account type is Bot or the login ends with `[bot]`.
+- **Failing CI**: see Failing builds above. The tile counts repos matching the current filters.
 - **Repos with open work**: repositories with at least one open item after the current filters.
 
 ## Tests
 
 `npm test` covers name parsing, query building, grouping, filtering, paging, rate-limit retry and error mapping with a
-mocked `fetch`. The UI was checked in a real browser against the live API, including an organization with more than
+mocked `fetch`, plus CI state detection, the repo cap and quiet stop at the rate limit. The UI was checked in a real browser against the live API, including an organization with more than
 1,000 open items.
